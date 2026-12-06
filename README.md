@@ -108,6 +108,8 @@ feeder.add({
 
 > Default refresh value is 60 seconds
 
+> A request that has not finished after 30 seconds is aborted and emitted as a `fetch_url_error`. Change it per feed with `timeout` (milliseconds).
+
 You can also add multiple at once by either providing an array of urls for the `url` field:
 ```js
 feeder.add({

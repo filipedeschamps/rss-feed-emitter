@@ -30,6 +30,14 @@ const historyLengthMultiplier = 3;
 const DEFAULT_UA = 'Node/RssFeedEmitter (https://github.com/filipedeschamps/rss-feed-emitter)';
 
 /**
+ * Default time, in milliseconds, a feed request may take (connecting, headers
+ * and body) before it is aborted. Without a limit, a server that stops
+ * answering keeps the request open until the runtime gives up.
+ * @type {number}
+ */
+const DEFAULT_TIMEOUT = 30000;
+
+/**
  * Allowed mime types to allow fetching
  * @type {Array<string>}
  */
@@ -42,6 +50,7 @@ const ALLOWED_MIMES = ['text/html', 'application/xhtml+xml', 'application/xml', 
  * @property {FeedItem[]} items items currently retrieved from the feed
  * @property {number} refresh timeout between refreshes
  * @property {string} userAgent User Agent string to fetch the feed with
+ * @property {number} [timeout] milliseconds before a feed request is aborted. Default 30000.
  * @property {string} eventName event name to use when emitting this feed
  */
 class Feed {
@@ -77,6 +86,12 @@ class Feed {
     this.userAgent; // eslint-disable-line no-unused-expressions
 
     /**
+     * Milliseconds a feed request may take before it is aborted
+     * @type {number}
+     */
+    this.timeout; // eslint-disable-line no-unused-expressions
+
+    /**
      * event name for this feed to emit when a new item becomes available
      * @type {string}
      */
@@ -96,13 +111,14 @@ class Feed {
 
     ({
       items: this.items, url: this.url, refresh: this.refresh, userAgent: this.userAgent,
-      eventName: this.eventName,
+      eventName: this.eventName, timeout: this.timeout,
     } = data);
 
     if (!this.items) this.items = [];
     if (!this.url) throw new TypeError('missing required field `url`');
     if (!this.refresh) this.refresh = 60000;
     if (!this.userAgent) this.userAgent = DEFAULT_UA;
+    if (!this.timeout) this.timeout = DEFAULT_TIMEOUT;
     if (!this.eventName) this.eventName = 'new-item';
   }
 
@@ -200,6 +216,7 @@ class Feed {
           'user-agent': this.userAgent,
           accept: ALLOWED_MIMES.join(','),
         },
+        signal: AbortSignal.timeout(this.timeout),
       });
     } catch {
       this.handleError(new FeedError(`Cannot connect to ${this.url}`, 'fetch_url_error', this.url));
