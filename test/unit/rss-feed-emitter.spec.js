@@ -1,3 +1,4 @@
+import http from 'node:http';
 import path from 'node:path';
 import { expect } from 'chai';
 import nock from 'nock';
@@ -630,6 +631,35 @@ describe('RssFeedEmitter (unit)', () => {
         expect(error).to.have.property('message', 'Cannot connect to https://ww.cantconnecttothis.addres/feeed');
         expect(error).to.have.property('feed', 'https://ww.cantconnecttothis.addres/feeed');
         done();
+      });
+    });
+
+    it('"error" should be emitted when the server does not answer within the feed timeout', (done) => {
+      // a real socket that accepts the request and never replies
+      const hung = [];
+      const server = http.createServer((req, res) => { hung.push(res); });
+      const finish = (err) => {
+        hung.forEach((res) => res.destroy());
+        nock.disableNetConnect();
+        server.close(() => done(err));
+      };
+
+      server.listen(0, '127.0.0.1', () => {
+        const url = `http://127.0.0.1:${server.address().port}/feed`;
+        nock.enableNetConnect('127.0.0.1');
+
+        feeder.add({ url, refresh: 120000, timeout: 100 });
+
+        feeder.on('error', (error) => {
+          try {
+            expect(error).to.have.property('name', 'fetch_url_error');
+            expect(error).to.have.property('message', `Cannot connect to ${url}`);
+            expect(error).to.have.property('feed', url);
+            finish();
+          } catch (e) {
+            finish(e);
+          }
+        });
       });
     });
 
